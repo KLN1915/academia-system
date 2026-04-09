@@ -1,0 +1,79 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: always
+    environment:
+      POSTGRES_DB: academia_db
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-changeme_in_production}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - internal
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: always
+    environment:
+      DATABASE_URL: postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-changeme_in_production}@postgres:5432/academia_db?schema=public
+      JWT_SECRET: ${JWT_SECRET:-changeme_jwt_secret_production}
+      JWT_EXPIRATION: 24h
+      SCANNER_SERVICE_URL: http://scanner:8000
+      UPLOAD_DIR: /app/uploads
+      PORT: 3001
+      DNI_API_KEY: ${DNI_API_KEY:-}
+    depends_on:
+      - postgres
+    volumes:
+      - uploads:/app/uploads
+    networks:
+      - internal
+
+  scanner:
+    build:
+      context: ./scanner-service
+      dockerfile: Dockerfile
+    restart: always
+    networks:
+      - internal
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile.prod
+      args:
+        NEXT_PUBLIC_API_URL: ${API_URL:-http://localhost:3001/api}
+        NEXT_PUBLIC_TENANT_MODE: ${TENANT_MODE:-path}
+        NEXT_PUBLIC_BASE_DOMAIN: ${BASE_DOMAIN:-}
+    restart: always
+    networks:
+      - internal
+
+  nginx:
+    image: nginx:alpine
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - certbot-webroot:/var/www/certbot:ro
+    depends_on:
+      - backend
+      - web
+    networks:
+      - internal
+
+volumes:
+  pgdata:
+  uploads:
+  certbot-webroot:
+
+networks:
+  internal:
+    driver: bridge

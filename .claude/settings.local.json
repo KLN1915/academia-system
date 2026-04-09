@@ -1,0 +1,33 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ls \"C:/Users/ANTHONY/Downloads/\"*postgresql* \"C:/Users/ANTHONY/Downloads/\"*pgsql*)",
+      "Bash(mkdir -p \"C:/laragon/bin/postgresql\")",
+      "Bash(powershell -Command \"Expand-Archive -Path 'C:/Users/ANTHONY/Downloads/postgresql-16.4-1-windows-x64-binaries.zip' -DestinationPath 'C:/laragon/bin/postgresql' -Force\")",
+      "Bash(mkdir -p \"C:/laragon/bin/postgresql/postgresql-16/data\")",
+      "Bash(\"C:/laragon/bin/postgresql/postgresql-16/bin/initdb.exe\" -U postgres -A trust -E utf8 -D \"C:/laragon/bin/postgresql/postgresql-16/data\")",
+      "Bash(powershell -Command \"& { \\(Get-ChildItem 'C:/laragon/bin/postgresql/postgresql-16/' -Recurse -Directory\\).FullName }\")",
+      "Bash(\"C:/laragon/bin/postgresql/postgresql-16/bin/pg_config.exe\" --sharedir)",
+      "Bash(\"C:/laragon/bin/postgresql/postgresql-16/bin/postgres.exe\" --version)",
+      "Bash(powershell -Command 'Add-Type -AssemblyName System.IO.Compression.FileSystem; $zip = [System.IO.Compression.ZipFile]::OpenRead\\('\\\\''C:/Users/ANTHONY/Downloads/postgresql-16.4-1-windows-x64-binaries.zip'\\\\''\\); $entries = $zip.Entries | Where-Object { $_.FullName -like '\\\\''pgsql/share/*'\\\\'' }; Write-Host \"Share entries: $\\($entries.Count\\)\"; $zip.Dispose\\(\\)')",
+      "Bash(powershell -Command 'Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::ExtractToDirectory\\('\\\\''C:/Users/ANTHONY/Downloads/postgresql-16.4-1-windows-x64-binaries.zip'\\\\'', '\\\\''C:/laragon/bin/postgresql/_temp'\\\\'', [System.Text.Encoding]::UTF8, $true\\)')",
+      "Bash(rm -rf \"C:/laragon/bin/postgresql/_temp\")",
+      "Bash(powershell -Command \"Expand-Archive -Path 'C:/Users/ANTHONY/Downloads/postgresql-16.4-1-windows-x64-binaries.zip' -DestinationPath 'C:/laragon/bin/postgresql/_temp' -Force\")",
+      "Bash(cp -r \"C:/laragon/bin/postgresql/_temp/pgsql/share\" \"C:/laragon/bin/postgresql/postgresql-16/\")",
+      "Bash(cp -r \"C:/laragon/bin/postgresql/_temp/pgsql/symbols\" \"C:/laragon/bin/postgresql/postgresql-16/\")",
+      "Bash(rm -rf \"C:/laragon/bin/postgresql/postgresql-16/data\")",
+      "Bash(mkdir \"C:/laragon/bin/postgresql/postgresql-16/data\")",
+      "Bash(\"C:/laragon/bin/postgresql/postgresql-16/bin/pg_ctl.exe\" -D \"C:/laragon/bin/postgresql/postgresql-16/data\" -l \"C:/laragon/bin/postgresql/postgresql-16/log.txt\" start)",
+      "Bash(\"C:/laragon/bin/postgresql/postgresql-16/bin/psql.exe\" -U postgres -c \"CREATE DATABASE academia_db;\")",
+      "Bash(npx prisma:*)",
+      "Bash(powershell -Command 'Get-NetTCPConnection -LocalPort 3001 -ErrorAction SilentlyContinue | Select-Object OwningProcess | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }')",
+      "Bash(powershell -Command \"Rename-Item -Path 'c:\\\\Users\\\\ANTHONY\\\\Downloads\\\\academia\\\\web\\\\src\\\\app\\\\\\(dashboard\\)' -NewName 'dashboard' -Force\")",
+      "Bash(powershell -Command \"Get-Process node -ErrorAction SilentlyContinue | Stop-Process -Force\")"
+    ],
+    "additionalDirectories": [
+      "c:\\Users\\ANTHONY\\Downloads\\academia\\backend",
+      "C:\\laragon\\bin\\postgresql\\pgsql",
+      "C:\\laragon\\bin\\postgresql\\_temp"
+    ]
+  }
+}

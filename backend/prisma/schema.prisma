@@ -1,0 +1,241 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── PLANES Y SUSCRIPCIONES ───
+
+model Plan {
+  id            String   @id @default(uuid())
+  name          String   @unique // demo, basic, pro, ultra
+  displayName   String   @map("display_name")
+  maxStudents   Int      @map("max_students")
+  maxExams      Int      @map("max_exams")
+  maxScans      Int      @map("max_scans") // por mes
+  durationDays  Int?     @map("duration_days") // null = indefinido
+  price         Decimal  @db.Decimal(10, 2)
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  subscriptions Subscription[]
+  payments      Payment[]
+
+  @@map("plans")
+}
+
+model Subscription {
+  id            String   @id @default(uuid())
+  companyId     String   @unique @map("company_id")
+  planId        String   @map("plan_id")
+  startDate     DateTime @default(now()) @map("start_date")
+  endDate       DateTime? @map("end_date")
+  scansUsed     Int      @default(0) @map("scans_used")
+  scansResetAt  DateTime @default(now()) @map("scans_reset_at")
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  company       Company  @relation(fields: [companyId], references: [id])
+  plan          Plan     @relation(fields: [planId], references: [id])
+
+  @@map("subscriptions")
+}
+
+// ─── MULTI-TENANT ───
+
+model Company {
+  id          String   @id @default(uuid())
+  name        String
+  slug        String   @unique
+  ruc         String?
+  email       String
+  phone       String?
+  address     String?
+  logoUrl     String?  @map("logo_url")
+  isBlocked   Boolean  @default(false) @map("is_blocked")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  users       User[]
+  students    Student[]
+  exams       Exam[]
+  scans       Scan[]
+  subscription Subscription?
+  payments    Payment[]
+
+  @@map("companies")
+}
+
+// ─── USUARIOS ───
+
+enum Role {
+  SUPERADMIN
+  ADMIN
+  TEACHER
+}
+
+model User {
+  id          String   @id @default(uuid())
+  email       String   @unique
+  password    String
+  firstName   String   @map("first_name")
+  lastName    String   @map("last_name")
+  role        Role     @default(TEACHER)
+  companyId   String?  @map("company_id")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  company     Company? @relation(fields: [companyId], references: [id])
+
+  @@map("users")
+}
+
+// ─── ALUMNOS ───
+
+model Student {
+  id          String   @id @default(uuid())
+  companyId   String   @map("company_id")
+  code        String   // código interno del alumno
+  firstName   String   @map("first_name")
+  lastName    String   @map("last_name")
+  grade       String   // grado: "1ro Primaria", "5to Secundaria"
+  section     String   // sección/aula: "A", "B"
+  dni         String?
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  company     Company  @relation(fields: [companyId], references: [id])
+  results     Result[]
+
+  @@unique([companyId, code])
+  @@index([companyId])
+  @@map("students")
+}
+
+// ─── EXÁMENES ───
+
+model Exam {
+  id              String   @id @default(uuid())
+  companyId       String   @map("company_id")
+  name            String
+  description     String?
+  totalQuestions  Int      @map("total_questions")
+  pointsPerQuestion Decimal @default(1) @map("points_per_question") @db.Decimal(5, 2)
+  negativePoints  Decimal  @default(0) @map("negative_points") @db.Decimal(5, 2)
+  passingScore    Decimal  @default(0) @map("passing_score") @db.Decimal(6, 2)
+  maxScore        Decimal? @map("max_score") @db.Decimal(6, 2)
+  date            DateTime
+  templateUrl     String?  @map("template_url")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  company         Company  @relation(fields: [companyId], references: [id])
+  answerKey       AnswerKey[]
+  results         Result[]
+  scans           Scan[]
+
+  @@index([companyId])
+  @@map("exams")
+}
+
+model AnswerKey {
+  id              String @id @default(uuid())
+  examId          String @map("exam_id")
+  questionNumber  Int    @map("question_number")
+  correctAnswer   String @map("correct_answer") // A, B, C, D, E
+
+  exam            Exam   @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@unique([examId, questionNumber])
+  @@map("answer_keys")
+}
+
+// ─── RESULTADOS Y ESCANEOS ───
+
+model Scan {
+  id              String   @id @default(uuid())
+  companyId       String   @map("company_id")
+  examId          String   @map("exam_id")
+  imageUrl        String   @map("image_url")
+  detectedAnswers Json?    @map("detected_answers") // {1: "A", 2: "B", ...}
+  confidence      Decimal? @db.Decimal(5, 4)
+  status          String   @default("pending") // pending, processed, failed
+  errorMessage    String?  @map("error_message")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  company         Company  @relation(fields: [companyId], references: [id])
+  exam            Exam     @relation(fields: [examId], references: [id])
+  result          Result?
+
+  @@index([companyId])
+  @@map("scans")
+}
+
+model Result {
+  id              String   @id @default(uuid())
+  studentId       String   @map("student_id")
+  examId          String   @map("exam_id")
+  scanId          String?  @unique @map("scan_id")
+  answers         Json     // {1: "A", 2: "C", ...}
+  correctCount    Int      @map("correct_count")
+  incorrectCount  Int      @map("incorrect_count")
+  blankCount      Int      @map("blank_count")
+  score           Decimal  @db.Decimal(6, 2)
+  maxScore        Decimal  @map("max_score") @db.Decimal(6, 2)
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  student         Student  @relation(fields: [studentId], references: [id])
+  exam            Exam     @relation(fields: [examId], references: [id])
+  scan            Scan?    @relation(fields: [scanId], references: [id])
+
+  @@unique([studentId, examId])
+  @@index([examId])
+  @@map("results")
+}
+
+// ─── PAGOS ───
+
+model Payment {
+  id              String   @id @default(uuid())
+  companyId       String   @map("company_id")
+  planId          String   @map("plan_id")
+  amount          Decimal  @db.Decimal(10, 2)
+  currency        String   @default("PEN")
+  method          String   @default("manual") // manual, transfer, yape, plin
+  reference       String?  // número de operación, voucher
+  notes           String?
+  status          String   @default("pending") // pending, confirmed, rejected
+  periodStart     DateTime @map("period_start")
+  periodEnd       DateTime @map("period_end")
+  confirmedAt     DateTime? @map("confirmed_at")
+  confirmedBy     String?  @map("confirmed_by")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  company         Company  @relation(fields: [companyId], references: [id])
+  plan            Plan     @relation(fields: [planId], references: [id])
+
+  @@index([companyId])
+  @@index([status])
+  @@map("payments")
+}
+
+model ActivityLog {
+  id          String   @id @default(uuid())
+  companyId   String?  @map("company_id")
+  userId      String?  @map("user_id")
+  action      String   // login, create_exam, scan, payment, plan_change, etc
+  detail      String?
+  ip          String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([companyId])
+  @@index([createdAt])
+  @@map("activity_logs")
+}
